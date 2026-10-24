@@ -67,12 +67,7 @@ pick.registry.git_commits = function(local_opts)
   local preview = function(buf_id, item)
     vim.api.nvim_buf_call(buf_id, function()
       vim.schedule(
-        function()
-          vim.api.nvim_cmd({
-            cmd = 'Git',
-            args = { '++curwin show ' .. item:match('^(%x+)') .. ' -- ' .. (git_relpath or '') },
-          })
-        end
+        function() vim.api.nvim_cmd({ cmd = 'Git', args = { '++curwin show ' .. item:match('^(%x+)') } }) end
       )
     end)
   end
@@ -80,12 +75,7 @@ pick.registry.git_commits = function(local_opts)
     local win_target = pick.get_picker_state().windows.target
     vim.api.nvim_win_call(win_target, function()
       vim.schedule(
-        function()
-          vim.api.nvim_cmd({
-            cmd = 'Git',
-            args = { '++curwin show ' .. item:match('^(%x+)') .. ' -- ' .. (git_relpath or '') },
-          })
-        end
+        function() vim.api.nvim_cmd({ cmd = 'Git', args = { '++curwin show ' .. item:match('^(%x+)') } }) end
       )
     end)
   end
@@ -97,12 +87,7 @@ pick.registry.git_commits = function(local_opts)
     local commit = pick.get_picker_matches().current:match('^(%x+)')
     pick.stop()
     vim.schedule(
-      function()
-        vim.api.nvim_cmd({
-          cmd = 'Git',
-          args = { 'difftool -y ' .. commit .. '~..' .. commit .. ' -- ' .. (git_relpath or '') },
-        })
-      end
+      function() vim.api.nvim_cmd({ cmd = 'Git', args = { 'difftool -y ' .. commit .. '~..' .. commit } }) end
     )
   end
 
