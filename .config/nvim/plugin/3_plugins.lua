@@ -143,6 +143,7 @@ local stage_file = function(scope)
   elseif scope == 'staged' then
     vim.schedule(function() vim.api.nvim_cmd({ cmd = 'Git', args = { 'restore --staged ' .. path } }) end)
   end
+  pick.set_picker_items(vim.tbl_filter(function(item) return item.path ~= path end, pick.get_picker_items()))
 end
 
 pick.registry.git_hunks = function(local_opts)
