@@ -29,8 +29,36 @@ local buffer_mappings = { wipeout = { char = '<c-d>', func = wipeout_cur } }
 
 pick.registry.buffers = function() return pick.builtin.buffers(nil, { mappings = buffer_mappings }) end
 
+local git_normalize_range = function(line1, line2, path)
+  local output = vim.system({ 'git', 'diff', 'HEAD', '-U0', path }, { text = true }):wait().stdout
+  assert(output, 'Could not get git diff output.')
+  local a1, a2 = line1, line2
+  for c1, s2, c2 in string.gmatch(output, '\n@@ %-%d+,?(%d*) %+(%d+),?(%d*) @@[^\n]*\n') do
+    local start2 = tonumber(s2)
+    local count1 = c1 and tonumber(c1) or 1
+    local count2 = c2 and tonumber(c2) or 1
+
+    local diff = count2 - count1
+    local lower = start2 + math.max(0, count2 - 1)
+    if line1 > lower then
+      a1 = a1 - diff
+      a2 = a2 - diff
+    elseif line1 <= lower and line1 >= start2 and line2 > lower then
+      a1 = a1 - ((count2 - (lower - line1)) - count1)
+      a2 = a2 - diff
+    elseif line1 < start2 and line2 > lower then
+      a2 = a2 - diff
+    elseif line1 < start2 and line2 >= start2 and line2 <= lower then
+      a2 = a2 - ((count2 - (lower - line2)) - count1)
+    elseif line1 >= start2 and line1 < lower and line2 <= lower then
+      return 0, 0
+    end
+  end
+  return a1, a2
+end
+
 pick.registry.git_commits = function(local_opts)
-  local git_dir = vim.fs.root(0, '.git')
+  local git_dir = vim.fs.root(local_opts.path or 0, '.git')
   assert(git_dir, 'Git root not found.')
   local git_relpath = local_opts.path and vim.fs.relpath(git_dir, local_opts.path)
   local line1, line2 = local_opts.line1, local_opts.line2
@@ -126,11 +154,15 @@ pick.registry.git_hunks = function(local_opts)
   })
 end
 
-vim.api.nvim_create_user_command(
-  'GpLog',
-  function(args) pick.registry.git_commits({ line1 = args.line1, line2 = args.line2, path = vim.fn.expand('%') }) end,
-  { range = true }
-)
+vim.api.nvim_create_user_command('GpLog', function(args)
+  local path = vim.fn.expand('%:p')
+  local line1, line2 = git_normalize_range(args.line1, args.line2, path)
+  if not (line1 > 0 and line2 > 0) then
+    vim.notify('Lines in range have no history.')
+    return
+  end
+  pick.registry.git_commits({ line1 = line1, line2 = line2, path = path })
+end, { range = true })
 
 require('nvim-treesitter').install({ 'comment', 'diff', 'regex' })
 
