@@ -29,6 +29,14 @@ local buffer_mappings = { wipeout = { char = '<c-d>', func = wipeout_cur } }
 
 pick.registry.buffers = function() return pick.builtin.buffers(nil, { mappings = buffer_mappings }) end
 
+local yank_text = function(text)
+  local unnamed = vim.o.clipboard:find('unnamed')
+  local unnamedplus = vim.o.clipboard:find('unnamedplus')
+  if unnamed then vim.fn.setreg('*', text) end
+  if unnamedplus then vim.fn.setreg('+', text) end
+  if not (unnamed or unnamedplus) then vim.fn.setreg('"', text) end
+end
+
 local git_normalize_range = function(line1, line2, path)
   local output = vim.system({ 'git', 'diff', 'HEAD', '-U0', path }, { text = true }):wait().stdout
   assert(output, 'Could not get git diff output.')
@@ -79,10 +87,6 @@ pick.registry.git_commits = function(local_opts)
       )
     end)
   end
-  local yank_hash = function()
-    local register = vim.o.clipboard:find('unnamedplus') and '+' or vim.o.clipboard:find('unnamed') and '*' or '"'
-    vim.fn.setreg(register, pick.get_picker_matches().current:match('^(%x+)'))
-  end
   local diff_commit = function()
     local commit = pick.get_picker_matches().current:match('^(%x+)')
     pick.stop()
@@ -104,7 +108,10 @@ pick.registry.git_commits = function(local_opts)
 
   return pick.builtin.cli({ command = command }, {
     source = source,
-    mappings = { yank = { char = '<c-y>', func = yank_hash }, diff = { char = '<c-d>', func = diff_commit } },
+    mappings = {
+      yank = { char = '<c-y>', func = function() yank_text(pick.get_picker_matches().current:match('^(%x+)')) end },
+      diff = { char = '<c-d>', func = diff_commit },
+    },
   })
 end
 
@@ -136,6 +143,14 @@ pick.registry.git_hunks = function(local_opts)
     mappings = {
       diff = { char = '<c-d>', func = function() diff_hunk(local_opts.scope) end },
       stage = { char = '<c-y>', func = function() stage_file(local_opts.scope) end },
+    },
+  })
+end
+
+pick.registry.files = function(local_opts)
+  return pick.builtin.files(local_opts, {
+    mappings = {
+      yank = { char = '<c-y>', func = function() yank_text(pick.get_picker_matches().current) end },
     },
   })
 end
