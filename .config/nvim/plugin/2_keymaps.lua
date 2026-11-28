@@ -70,6 +70,8 @@ map('n', '<leader>gC', '<cmd>Pick git_commits path="%"<cr>')
 map('n', '<leader>gh', '<cmd>Pick git_hunks scope="unstaged"<cr>')
 map('n', '<leader>gH', '<cmd>Pick git_hunks scope="staged"<cr>')
 
+map({ 'n', 'x' }, '<leader>gp', ':GpLog<cr>')
+
 map('n', '<leader>gd', '<cmd>Gdiffsplit<cr>')
 map('n', '<leader>gD', '<cmd>Gdiffsplit!<cr>')
 

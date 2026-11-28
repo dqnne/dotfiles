@@ -38,28 +38,31 @@ local yank_text = function(text)
 end
 
 local git_normalize_range = function(line1, line2, path)
-  local output = vim.system({ 'git', 'diff', 'HEAD', '-U0', path }, { text = true }):wait().stdout
+  local output = vim.system({ 'git', 'diff', 'HEAD', '-U0', '--color=never', path }, { text = true }):wait().stdout
   assert(output, 'Could not get git diff output.')
   local a1, a2 = line1, line2
-  for c1, s2, c2 in string.gmatch(output, '\n@@ %-%d+,?(%d*) %+(%d+),?(%d*) @@[^\n]*\n') do
-    local start2 = tonumber(s2)
-    local count1 = c1 and tonumber(c1) or 1
-    local count2 = c2 and tonumber(c2) or 1
+  for s in vim.gsplit(output, '\n', { plain = true }) do
+    local c1, s2, c2 = string.match(s, '^@@ %-%d+,?(%d*) %+(%d+),?(%d*) @@')
+    if s2 then
+      local start2 = tonumber(s2)
+      local count1 = c1 and tonumber(c1) or 1
+      local count2 = c2 and tonumber(c2) or 1
 
-    local diff = count2 - count1
-    local lower = start2 + math.max(0, count2 - 1)
-    if line1 > lower then
-      a1 = a1 - diff
-      a2 = a2 - diff
-    elseif line1 <= lower and line1 >= start2 and line2 > lower then
-      a1 = a1 - ((count2 - (lower - line1)) - count1)
-      a2 = a2 - diff
-    elseif line1 < start2 and line2 > lower then
-      a2 = a2 - diff
-    elseif line1 < start2 and line2 >= start2 and line2 <= lower then
-      a2 = a2 - ((count2 - (lower - line2)) - count1)
-    elseif line1 >= start2 and line1 < lower and line2 <= lower then
-      return 0, 0
+      local diff = count2 - count1
+      local lower = start2 + math.max(0, count2 - 1)
+      if line1 > lower then
+        a1 = a1 - diff
+        a2 = a2 - diff
+      elseif line1 <= lower and line1 >= start2 and line2 > lower then
+        a1 = a1 - ((count2 - (lower - line1)) - count1)
+        a2 = a2 - diff
+      elseif line1 < start2 and line2 > lower then
+        a2 = a2 - diff
+      elseif line1 < start2 and line2 >= start2 and line2 <= lower then
+        a2 = a2 - ((count2 - (lower - line2)) - count1)
+      elseif line1 >= start2 and line1 < lower and line2 <= lower then
+        return 0, 0
+      end
     end
   end
   return a1, a2
@@ -128,21 +131,33 @@ local diff_hunk = function(scope)
   end
 end
 
-local stage_file = function(scope)
-  local path = pick.get_picker_matches().current.path
+local stage_hunk = function(scope)
+  local matches = pick.get_picker_matches()
+  local items = pick.get_picker_items()
+  local header_string = table.concat(matches.current.header, '\n') .. '\n'
+  local hunk_string = table.concat(matches.current.hunk, '\n') .. '\n'
+  local patch = header_string .. hunk_string
   if scope == 'unstaged' then
-    vim.schedule(function() vim.api.nvim_cmd({ cmd = 'Git', args = { 'add ' .. path } }) end)
+    vim.system({ 'git', 'apply', '--cached', '-' }, { stdin = patch }):wait()
   elseif scope == 'staged' then
-    vim.schedule(function() vim.api.nvim_cmd({ cmd = 'Git', args = { 'restore --staged ' .. path } }) end)
+    vim.system({ 'git', 'apply', '--cached', '-R', '-' }, { stdin = patch }):wait()
   end
-  pick.set_picker_items(vim.tbl_filter(function(item) return item.path ~= path end, pick.get_picker_items()))
+  table.remove(items, matches.current_ind)
+  pick.set_picker_items(items)
+  if #items > 0 then pick.set_picker_match_inds({ math.min(#items, matches.current_ind) }, 'current') end
 end
 
 pick.registry.git_hunks = function(local_opts)
+  local git_dir = vim.fs.root(local_opts.path or 0, '.git')
+  assert(git_dir, 'Git root not found.')
+  local git_relpath = local_opts.path and vim.fs.relpath(git_dir, local_opts.path)
+  local name = string.format('Git hunks (%s: %s)', local_opts.scope or 'unstaged', git_relpath or 'all')
+  local_opts.path = local_opts.path or git_dir
   return extra.pickers.git_hunks(local_opts, {
+    source = { name = name, cwd = git_dir },
     mappings = {
       diff = { char = '<c-d>', func = function() diff_hunk(local_opts.scope) end },
-      stage = { char = '<c-y>', func = function() stage_file(local_opts.scope) end },
+      stage = { char = '<c-y>', func = function() stage_hunk(local_opts.scope) end },
     },
   })
 end
