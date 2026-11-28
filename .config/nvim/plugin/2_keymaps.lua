@@ -53,6 +53,8 @@ map('n', '<leader>s', function()
   end)
 end, { desc = 'Set b:start' })
 
+map('n', '-', '<Plug>(nvim-dir-up)')
+
 map({ 'n', 'x' }, '<leader>z', '<cmd>Format<cr>')
 
 map('n', "<c-'>", ':Start -wait=always ')
