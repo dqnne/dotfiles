@@ -180,6 +180,17 @@ vim.api.nvim_create_user_command('GpLog', function(args)
   pick.registry.git_commits({ line1 = line1, line2 = line2, path = path })
 end, { range = true })
 
+vim.api.nvim_create_user_command('YankRef', function(args)
+  local path = vim.fn.expand('%')
+  if args.count == -1 then
+    yank_text(path)
+  elseif args.line1 == args.line2 then
+    yank_text(path .. '#L' .. args.line1)
+  else
+    yank_text(path .. '#L' .. args.line1 .. '-' .. args.line2)
+  end
+end, { range = true })
+
 require('nvim-treesitter').install({ 'comment', 'diff', 'regex' })
 
 require('conform').setup({
