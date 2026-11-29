@@ -3,3 +3,14 @@ window-theme = ghostty
 font-feature = -calt, -liga, -dlig
 mouse-hide-while-typing = true
 shell-integration-features = ssh-terminfo, ssh-env
+
+keybind = ctrl+alt+h=goto_split:left
+keybind = ctrl+alt+j=goto_split:down
+keybind = ctrl+alt+k=goto_split:up
+keybind = ctrl+alt+l=goto_split:right
+keybind = ctrl+shift+p=unbind
+keybind = ctrl+shift+n=unbind
+keybind = ctrl+shift+f=unbind
+keybind = ctrl+alt+p=toggle_command_palette
+keybind = ctrl+alt+n=new_window
+keybind = ctrl+alt+f=start_search
