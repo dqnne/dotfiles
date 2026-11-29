@@ -118,50 +118,6 @@ pick.registry.git_commits = function(local_opts)
   })
 end
 
-local diff_hunk = function(scope)
-  pick.default_choose(pick.get_picker_matches().current)
-  pick.stop()
-  if not scope or scope == 'unstaged' then
-    vim.schedule(function() vim.api.nvim_cmd({ cmd = 'Gdiffsplit' }) end)
-  elseif scope == 'staged' then
-    vim.schedule(function()
-      vim.api.nvim_cmd({ cmd = 'Gtabedit', args = { '@:%' } })
-      vim.api.nvim_cmd({ cmd = 'Gdiffsplit', args = { ':%' } })
-    end)
-  end
-end
-
-local stage_hunk = function(scope)
-  local matches = pick.get_picker_matches()
-  local items = pick.get_picker_items()
-  local header_string = table.concat(matches.current.header, '\n') .. '\n'
-  local hunk_string = table.concat(matches.current.hunk, '\n') .. '\n'
-  local patch = header_string .. hunk_string
-  if scope == 'unstaged' then
-    vim.system({ 'git', 'apply', '--cached', '-' }, { stdin = patch }):wait()
-  elseif scope == 'staged' then
-    vim.system({ 'git', 'apply', '--cached', '-R', '-' }, { stdin = patch }):wait()
-  end
-  table.remove(items, matches.current_ind)
-  pick.set_picker_items(items)
-  if #items > 0 then pick.set_picker_match_inds({ math.min(#items, matches.current_ind) }, 'current') end
-end
-
-pick.registry.git_hunks = function(local_opts)
-  local git_dir = vim.fs.root(local_opts.path or 0, '.git')
-  assert(git_dir, 'Git root not found.')
-  local git_relpath = local_opts.path and vim.fs.relpath(git_dir, local_opts.path)
-  local name = string.format('Git hunks (%s: %s)', local_opts.scope or 'unstaged', git_relpath or 'all')
-  local_opts.path = local_opts.path or git_dir
-  return extra.pickers.git_hunks(local_opts, {
-    source = { name = name, cwd = git_dir },
-    mappings = {
-      diff = { char = '<c-d>', func = function() diff_hunk(local_opts.scope) end },
-      stage = { char = '<c-y>', func = function() stage_hunk(local_opts.scope) end },
-    },
-  })
-end
-
 pick.registry.files = function(local_opts)
   return pick.builtin.files(local_opts, {
     mappings = {
