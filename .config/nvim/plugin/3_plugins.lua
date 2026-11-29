@@ -75,6 +75,11 @@ pick.registry.git_commits = function(local_opts)
   local line1, line2 = local_opts.line1, local_opts.line2
   local range = (line1 and git_relpath) and line1 .. ',' .. line2 .. ':' .. git_relpath
 
+  local match_exact = function(stritems, inds, query)
+    local prompt_pattern = vim.pesc(table.concat(query))
+    local f = function(i) return stritems[i]:find(prompt_pattern) ~= nil end
+    return vim.tbl_filter(f, inds)
+  end
   local preview = function(buf_id, item)
     vim.api.nvim_buf_call(buf_id, function()
       vim.schedule(
@@ -107,7 +112,7 @@ pick.registry.git_commits = function(local_opts)
     table.insert(command, git_relpath)
   end
   local name = string.format('Git commits (%s)', range or git_relpath or 'all')
-  local source = { name = name, cwd = git_dir, preview = preview, choose = choose }
+  local source = { name = name, cwd = git_dir, match = match_exact, preview = preview, choose = choose }
 
   return pick.builtin.cli({ command = command }, {
     source = source,
