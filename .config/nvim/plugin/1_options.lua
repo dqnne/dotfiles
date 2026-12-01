@@ -10,6 +10,7 @@ vim.o.expandtab = true
 vim.o.exrc = true
 vim.o.ignorecase = true
 vim.o.infercase = true
+vim.o.modeline = false
 vim.o.pumheight = 10
 vim.o.shiftwidth = 2
 vim.o.showmode = false
