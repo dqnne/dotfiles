@@ -37,9 +37,12 @@ local yank_text = function(text)
   if not (unnamed or unnamedplus) then vim.fn.setreg('"', text) end
 end
 
-local git_normalize_range = function(line1, line2, path)
-  local output = vim.system({ 'git', 'diff', 'HEAD', '-U0', '--color=never', path }, { text = true }):wait().stdout
+local git_normalize_range = function(line1, line2, git_dir, git_relpath)
+  local output = vim
+    .system({ 'git', 'diff', 'HEAD', '-U0', '--color=never', git_relpath }, { cwd = git_dir, text = true })
+    :wait().stdout
   assert(output, 'Could not get git diff output.')
+
   local a1, a2 = line1, line2
   for s in vim.gsplit(output, '\n', { plain = true }) do
     local c1, s2, c2 = string.match(s, '^@@ %-%d+,?(%d*) %+(%d+),?(%d*) @@')
@@ -47,20 +50,22 @@ local git_normalize_range = function(line1, line2, path)
       local start2 = tonumber(s2)
       local count1 = c1 and tonumber(c1) or 1
       local count2 = c2 and tonumber(c2) or 1
-
       local diff = count2 - count1
-      local lower = start2 + math.max(0, count2 - 1)
-      if line1 > lower then
+      local end2 = start2 + math.max(0, count2 - 1)
+
+      if start2 > line2 then
+        break
+      elseif line1 > end2 then
         a1 = a1 - diff
         a2 = a2 - diff
-      elseif line1 <= lower and line1 >= start2 and line2 > lower then
-        a1 = a1 - ((count2 - (lower - line1)) - count1)
+      elseif line1 <= end2 and line1 >= start2 and line2 > end2 then
+        a1 = a1 - diff + (end2 - line1)
         a2 = a2 - diff
-      elseif line1 < start2 and line2 > lower then
+      elseif line1 < start2 and line2 > end2 then
         a2 = a2 - diff
-      elseif line1 < start2 and line2 >= start2 and line2 <= lower then
-        a2 = a2 - ((count2 - (lower - line2)) - count1)
-      elseif line1 >= start2 and line1 < lower and line2 <= lower then
+      elseif line1 < start2 and line2 >= start2 and line2 <= end2 then
+        a2 = a2 - diff + (end2 - line2)
+      elseif line1 >= start2 and line1 < end2 and line2 <= end2 then
         return 0, 0
       end
     end
@@ -72,8 +77,16 @@ pick.registry.git_commits = function(local_opts)
   local git_dir = vim.fs.root(local_opts.path or 0, '.git')
   assert(git_dir, 'Git root not found.')
   local git_relpath = local_opts.path and vim.fs.relpath(git_dir, local_opts.path)
-  local line1, line2 = local_opts.line1, local_opts.line2
-  local range = (line1 and git_relpath) and line1 .. ',' .. line2 .. ':' .. git_relpath
+
+  local range = nil
+  if local_opts.line1 and local_opts.line2 and git_relpath then
+    local line1, line2 = git_normalize_range(local_opts.line1, local_opts.line2, git_dir, git_relpath)
+    if not (line1 > 0 and line2 > 0) then
+      vim.notify('Lines in range have no history.')
+      return
+    end
+    range = line1 .. ',' .. line2 .. ':' .. git_relpath
+  end
 
   local match_exact = function(stritems, inds, query)
     local prompt_pattern = vim.pesc(table.concat(query))
@@ -131,15 +144,11 @@ pick.registry.files = function(local_opts)
   })
 end
 
-vim.api.nvim_create_user_command('GpLog', function(args)
-  local path = vim.fn.expand('%:p')
-  local line1, line2 = git_normalize_range(args.line1, args.line2, path)
-  if not (line1 > 0 and line2 > 0) then
-    vim.notify('Lines in range have no history.')
-    return
-  end
-  pick.registry.git_commits({ line1 = line1, line2 = line2, path = path })
-end, { range = true })
+vim.api.nvim_create_user_command(
+  'GpLog',
+  function(args) pick.registry.git_commits({ line1 = args.line1, line2 = args.line2, path = vim.fn.expand('%') }) end,
+  { range = true }
+)
 
 vim.api.nvim_create_user_command('YankRef', function(args)
   local path = vim.fn.expand('%')
