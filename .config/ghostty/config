@@ -1,4 +1,4 @@
-theme = Nvim Dark
+theme = minischeme
 window-theme = ghostty
 font-feature = -calt, -liga, -dlig
 mouse-hide-while-typing = true

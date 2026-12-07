@@ -37,13 +37,12 @@ vim.o.number = true
 vim.o.pumblend = 10
 vim.o.relativenumber = true
 vim.o.scrolloff = 5
-vim.o.sidescrolloff = 5
 vim.o.signcolumn = 'yes'
 vim.o.splitbelow = true
 vim.o.splitright = true
 vim.o.winblend = 10
 vim.o.winborder = 'rounded'
-vim.o.wrap = false
+vim.o.wrap = true
 vim.opt.fillchars:append('diff:╱')
 vim.opt.listchars = {
   lead = ' ',

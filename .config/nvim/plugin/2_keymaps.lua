@@ -12,9 +12,9 @@ map('n', 'ZT', '<cmd>tabclose<cr>')
 map('x', '<', '<gv')
 map('x', '>', '>gv')
 
-map('n', '<leader>ee', ':e %:p:h/<tab>')
-map('n', '<leader>es', ':sp %:p:h/<tab>')
-map('n', '<leader>ev', ':vs %:p:h/<tab>')
+map('n', '<leader>ee', ':e %:p:h<tab>')
+map('n', '<leader>es', ':sp %:p:h<tab>')
+map('n', '<leader>ev', ':vs %:p:h<tab>')
 
 map('n', '<leader>i', ':cd %:p:h<tab>')
 
@@ -61,7 +61,7 @@ map('n', "<c-'>", ':Start -wait=always ')
 
 map({ 'n', 'x' }, '<leader>y', ':YankRef<cr>')
 
-map('n', '<leader>f/', '<cmd>Pick buf_lines<cr>')
+map('n', '<leader>f/', '<cmd>Pick buf_lines scope="current"<cr>')
 map('n', '<leader>fa', '<cmd>Pick buffers<cr>')
 map('n', '<leader>ff', '<cmd>Pick files<cr>')
 map('n', '<leader>fg', '<cmd>Pick grep_live<cr>')

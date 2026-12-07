@@ -10,8 +10,7 @@ vim.pack.add({
   'https://github.com/tpope/vim-sleuth',
 })
 
-vim.cmd.packadd('nvim.undotree')
-
 require('vim._core.ui2').enable({})
 
-vim.cmd.colorscheme('custom')
+vim.cmd.packadd('nvim.undotree')
+vim.cmd.colorscheme('minischeme')

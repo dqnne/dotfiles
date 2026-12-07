@@ -8,11 +8,20 @@ require('mini.sessions').setup()
 require('mini.statusline').setup()
 require('mini.surround').setup()
 
-local extra, pick, snippets = require('mini.extra'), require('mini.pick'), require('mini.snippets')
+local extra = require('mini.extra')
 extra.setup()
 
+local hipatterns = require('mini.hipatterns')
+hipatterns.setup({
+  highlighters = {
+    hex_color = hipatterns.gen_highlighter.hex_color(),
+  },
+})
+
+local snippets = require('mini.snippets')
 snippets.setup({ snippets = { snippets.gen_loader.from_lang() } })
 
+local pick = require('mini.pick')
 pick.setup({
   window = {
     config = function() return { border = 'solid', height = math.floor(vim.o.lines / 3), width = vim.o.columns } end,
