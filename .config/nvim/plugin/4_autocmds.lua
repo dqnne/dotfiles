@@ -9,12 +9,12 @@ autocmd('TextPutPost', { group = hl_ops_group, callback = function() vim.hl.hl_o
 autocmd('LspAttach', {
   group = augroup('lsp', {}),
   callback = function(ev)
-    map({ 'n', 'x' }, '<leader>la', vim.lsp.buf.code_action)
-    map('n', '<leader>li', '<cmd>Pick lsp scope="implementation"<cr>')
-    map('n', '<leader>ln', vim.lsp.buf.rename)
-    map('n', '<leader>lr', '<cmd>Pick lsp scope="references"<cr>')
-    map('n', '<leader>ls', '<cmd>Pick lsp scope="workspace_symbol_live"<cr>')
-    map('n', '<leader>lt', vim.lsp.buf.type_definition)
+    map({ 'n', 'x' }, '<leader>la', vim.lsp.buf.code_action, { buf = ev.buf })
+    map('n', '<leader>li', '<cmd>Pick lsp scope="implementation"<cr>', { buf = ev.buf })
+    map('n', '<leader>ln', vim.lsp.buf.rename, { buf = ev.buf })
+    map('n', '<leader>lr', '<cmd>Pick lsp scope="references"<cr>', { buf = ev.buf })
+    map('n', '<leader>ls', '<cmd>Pick lsp scope="workspace_symbol_live"<cr>', { buf = ev.buf })
+    map('n', '<leader>lt', vim.lsp.buf.type_definition, { buf = ev.buf })
 
     local client = vim.lsp.get_client_by_id(ev.data.client_id)
     if client and client:supports_method('textDocument/inlayHint', ev.buf) then
@@ -22,7 +22,7 @@ autocmd('LspAttach', {
         'n',
         '<leader>lh',
         function() vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled()) end,
-        { desc = 'Toggle LSP inlay hints' }
+        { buf = ev.buf, desc = 'Toggle LSP inlay hints' }
       )
     end
   end,

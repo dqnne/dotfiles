@@ -1,6 +1,7 @@
 vim.pack.add({
-  'https://github.com/stevearc/conform.nvim',
   'https://github.com/rafamadriz/friendly-snippets',
+  'https://github.com/nvimdev/guard.nvim',
+  'https://github.com/nvimdev/guard-collection',
   'https://github.com/nvim-mini/mini.nvim',
   'https://github.com/neovim/nvim-lspconfig',
   'https://github.com/nvim-treesitter/nvim-treesitter',

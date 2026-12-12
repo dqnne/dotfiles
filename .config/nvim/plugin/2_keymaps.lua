@@ -7,8 +7,6 @@ map('n', '<esc>', '<cmd>nohlsearch<cr>')
 map('n', '<leader>ts', '<cmd>horizontal terminal<cr>')
 map('n', '<leader>tv', '<cmd>vertical terminal<cr>')
 
-map('n', 'ZT', '<cmd>tabclose<cr>')
-
 map('x', '<', '<gv')
 map('x', '>', '>gv')
 
@@ -47,19 +45,11 @@ map('n', '<leader>m', function()
   )
 end, { desc = 'Set makeprg' })
 
-map('n', '<leader>s', function()
-  vim.ui.input({ prompt = 'Start command: ', default = vim.b.start, completion = 'shellcmdline' }, function(input)
-    if input then vim.b.start = input end
-  end)
-end, { desc = 'Set b:start' })
-
 map('n', '-', '<Plug>(nvim-dir-up)')
 
-map({ 'n', 'x' }, '<leader>z', '<cmd>Format<cr>')
+map({ 'n', 'x' }, '<leader>z', '<cmd>Guard fmt<cr>')
 
 map('n', "<c-'>", ':Start -wait=always ')
-
-map({ 'n', 'x' }, '<leader>y', ':YankRef<cr>')
 
 map('n', '<leader>f/', '<cmd>Pick buf_lines scope="current"<cr>')
 map('n', '<leader>fa', '<cmd>Pick buffers<cr>')

@@ -1,15 +1,13 @@
 require('mini.ai').setup()
 require('mini.align').setup()
 require('mini.completion').setup()
+require('mini.extra').setup()
 require('mini.icons').setup()
 require('mini.operators').setup()
 require('mini.pairs').setup()
 require('mini.sessions').setup()
 require('mini.statusline').setup()
 require('mini.surround').setup()
-
-local extra = require('mini.extra')
-extra.setup()
 
 local hipatterns = require('mini.hipatterns')
 hipatterns.setup({
@@ -117,13 +115,6 @@ pick.registry.git_commits = function(local_opts)
       )
     end)
   end
-  local diff_commit = function()
-    local commit = pick.get_picker_matches().current:match('^(%x+)')
-    pick.stop()
-    vim.schedule(
-      function() vim.api.nvim_cmd({ cmd = 'Git', args = { 'difftool -y ' .. commit .. '~..' .. commit } }) end
-    )
-  end
 
   local command = { 'git', 'log', '--format=format:%h %s' }
   if range then
@@ -140,7 +131,6 @@ pick.registry.git_commits = function(local_opts)
     source = source,
     mappings = {
       yank = { char = '<c-y>', func = function() yank_text(pick.get_picker_matches().current:match('^(%x+)')) end },
-      diff = { char = '<c-d>', func = diff_commit },
     },
   })
 end
@@ -153,40 +143,16 @@ pick.registry.files = function(local_opts)
   })
 end
 
+require('nvim-treesitter').install({ 'comment', 'diff', 'regex' })
+
+vim.g.guard_config = { fmt_on_save = false, lsp_as_default_formatter = true, save_on_fmt = false }
+
+local ft = require('guard.filetype')
+ft('lua'):fmt('stylua')
+ft('python'):fmt('ruff')
+
 vim.api.nvim_create_user_command(
   'GpLog',
   function(args) pick.registry.git_commits({ line1 = args.line1, line2 = args.line2, path = vim.fn.expand('%') }) end,
   { range = true }
 )
-
-vim.api.nvim_create_user_command('YankRef', function(args)
-  local path = vim.fn.expand('%')
-  if args.count == -1 then
-    yank_text(path)
-  elseif args.line1 == args.line2 then
-    yank_text(path .. '#L' .. args.line1)
-  else
-    yank_text(path .. '#L' .. args.line1 .. '-' .. args.line2)
-  end
-end, { range = true })
-
-require('nvim-treesitter').install({ 'comment', 'diff', 'regex' })
-
-require('conform').setup({
-  formatters_by_ft = {
-    lua = { 'stylua' },
-    python = { 'ruff_format' },
-  },
-})
-
-vim.api.nvim_create_user_command('Format', function(args)
-  local range = nil
-  if args.count ~= -1 then
-    local end_line = vim.api.nvim_buf_get_lines(0, args.line2 - 1, args.line2, true)[1]
-    range = {
-      start = { args.line1, 0 },
-      ['end'] = { args.line2, end_line:len() },
-    }
-  end
-  require('conform').format({ async = true, lsp_format = 'fallback', range = range })
-end, { range = true })
