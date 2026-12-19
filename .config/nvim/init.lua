@@ -15,3 +15,11 @@ require('vim._core.ui2').enable({})
 
 vim.cmd.packadd('nvim.undotree')
 vim.cmd.colorscheme('minischeme')
+
+local hl = vim.api.nvim_set_hl
+hl(0, 'Added', { link = 'DiffAdd' })
+hl(0, 'Changed', { link = 'DiffChange' })
+hl(0, 'Removed', { link = 'DiffDelete' })
+hl(0, 'diffAdded', { link = 'DiffAdd' })
+hl(0, 'diffChanged', { link = 'DiffChange' })
+hl(0, 'diffRemoved', { link = 'DiffDelete' })

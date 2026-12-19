@@ -31,6 +31,7 @@ vim.o.cursorline = true
 vim.o.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
 vim.o.foldlevelstart = 99
 vim.o.foldmethod = 'expr'
+vim.o.inccommand = 'split'
 vim.o.linebreak = true
 vim.o.list = true
 vim.o.number = true
@@ -43,6 +44,7 @@ vim.o.splitright = true
 vim.o.winblend = 10
 vim.o.winborder = 'rounded'
 vim.o.wrap = true
+vim.opt.diffopt:append('inline:word')
 vim.opt.fillchars:append('diff:╱')
 vim.opt.listchars = {
   lead = ' ',

@@ -143,13 +143,18 @@ pick.registry.files = function(local_opts)
   })
 end
 
-require('nvim-treesitter').install({ 'comment', 'diff', 'regex' })
+require('nvim-treesitter').install({ 'comment', 'regex' })
 
 vim.g.guard_config = { fmt_on_save = false, lsp_as_default_formatter = true, save_on_fmt = false }
 
+vim.cmd.lua({
+  [[
 local ft = require('guard.filetype')
 ft('lua'):fmt('stylua')
 ft('python'):fmt('ruff')
+]],
+  mods = { silent = true },
+})
 
 vim.api.nvim_create_user_command(
   'GpLog',
