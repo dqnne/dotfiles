@@ -4,6 +4,9 @@ map('n', '<leader>u', '<cmd>Undotree<cr>')
 
 map('n', '<esc>', '<cmd>nohlsearch<cr>')
 
+map('n', '<leader>aa', '<cmd>arga | argded<cr>')
+map('n', '<leader>ad', '<cmd>argd<cr>')
+
 map('n', '<leader>ts', '<cmd>horizontal terminal<cr>')
 map('n', '<leader>tv', '<cmd>vertical terminal<cr>')
 
@@ -49,10 +52,9 @@ map('n', '-', '<Plug>(nvim-dir-up)')
 
 map({ 'n', 'x' }, '<leader>z', '<cmd>Guard fmt<cr>')
 
-map('n', "<c-'>", ':Start -wait=always ')
-
 map('n', '<leader>f/', '<cmd>Pick buf_lines scope="current"<cr>')
-map('n', '<leader>fa', '<cmd>Pick buffers<cr>')
+map('n', '<leader>fa', '<cmd>Pick arglist<cr>')
+map('n', '<leader>fb', '<cmd>Pick buffers<cr>')
 map('n', '<leader>ff', '<cmd>Pick files<cr>')
 map('n', '<leader>fg', '<cmd>Pick grep_live<cr>')
 map('n', '<leader>fh', '<cmd>Pick help<cr>')
@@ -62,11 +64,12 @@ map('n', '<leader>fr', '<cmd>Pick resume<cr>')
 
 map('n', '<leader>gc', '<cmd>Pick git_commits<cr>')
 map('n', '<leader>gC', '<cmd>Pick git_commits path="%"<cr>')
-map({ 'n', 'x' }, '<leader>gp', ':GpLog<cr>')
+map('n', '<leader>gh', '<cmd>Pick git_hunks scope="unstaged"<cr>')
+map('n', '<leader>gH', '<cmd>Pick git_hunks scope="staged"<cr>')
 
-map('n', '<leader>gg', '<cmd>Git<cr>')
-map('n', '<leader>gd', '<cmd>Gdiffsplit<cr>')
-map('n', '<leader>gD', '<cmd>Gdiffsplit!<cr>')
+map('n', '<leader>gd', '<cmd>lua MiniDiff.toggle_overlay()<cr>')
+map('n', '<leader>gg', ':Git -C <cwd> ')
+map({ 'n', 'x' }, '<leader>gs', '<cmd>lua Config.show_at_cursor()<cr>')
 
 map('n', '<leader>wd', '<cmd>lua MiniSessions.select("delete")<cr>')
 map('n', '<leader>wn', '<cmd>lua MiniSessions.write(vim.fn.input("Session name: "))<cr>')

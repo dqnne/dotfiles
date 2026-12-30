@@ -1,149 +1,132 @@
+---@diagnostic disable:undefined-global
+
 require('mini.ai').setup()
 require('mini.align').setup()
+require('mini.bracketed').setup()
 require('mini.completion').setup()
+require('mini.diff').setup()
 require('mini.extra').setup()
+require('mini.git').setup()
+require('mini.hipatterns').setup()
 require('mini.icons').setup()
 require('mini.operators').setup()
 require('mini.pairs').setup()
+require('mini.pick').setup()
 require('mini.sessions').setup()
+require('mini.snippets').setup()
 require('mini.statusline').setup()
 require('mini.surround').setup()
 
-local hipatterns = require('mini.hipatterns')
-hipatterns.setup({
+-- stylua: ignore
+MiniHipatterns.setup({
   highlighters = {
-    hex_color = hipatterns.gen_highlighter.hex_color(),
+    fixme = { pattern = '%f[%w]()FIXME()%f[%W]', group = 'MiniHipatternsFixme' },
+    hack  = { pattern = '%f[%w]()HACK()%f[%W]',  group = 'MiniHipatternsHack'  },
+    todo  = { pattern = '%f[%w]()TODO()%f[%W]',  group = 'MiniHipatternsTodo'  },
+    note  = { pattern = '%f[%w]()NOTE()%f[%W]',  group = 'MiniHipatternsNote'  },
+    hex_color = MiniHipatterns.gen_highlighter.hex_color(),
   },
 })
 
-local snippets = require('mini.snippets')
-snippets.setup({ snippets = { snippets.gen_loader.from_lang() } })
+MiniSnippets.setup({ snippets = { MiniSnippets.gen_loader.from_lang() } })
 
-local pick = require('mini.pick')
-pick.setup({
+MiniPick.setup({
   window = {
     config = function() return { border = 'solid', height = math.floor(vim.o.lines / 3), width = vim.o.columns } end,
   },
 })
 
-vim.ui.select = pick.ui_select
+vim.ui.select = MiniPick.ui_select
 
-pick.registry.nvim = function() return pick.builtin.files(nil, { source = { cwd = vim.fn.stdpath('config') } }) end
+MiniPick.registry.arglist = function() return MiniPick.start({ source = { items = vim.fn.argv, name = 'Arglist' } }) end
 
-local wipeout_cur = function() vim.api.nvim_buf_delete(pick.get_picker_matches().current.bufnr, { force = true }) end
+MiniPick.registry.nvim = function() return MiniPick.builtin.files(nil, { source = { cwd = vim.fn.stdpath('config') } }) end
 
-local buffer_mappings = { wipeout = { char = '<c-d>', func = wipeout_cur } }
+MiniPick.registry.git_commits = function(local_opts)
+  local match_exact = function(stritems, inds, query)
+    local prompt, querytick = vim.pesc(table.concat(query)), MiniPick.get_querytick()
+    local f = function()
+      local res = {}
+      for _, ind in ipairs(inds) do
+        local should_stop = not MiniPick.poke_is_picker_active() or MiniPick.get_querytick() ~= querytick
+        if should_stop then return end
 
-pick.registry.buffers = function() return pick.builtin.buffers(nil, { mappings = buffer_mappings }) end
+        if stritems[ind]:find(prompt) ~= nil then table.insert(res, ind) end
+      end
 
-local yank_text = function(text)
-  local unnamed = vim.o.clipboard:find('unnamed')
-  local unnamedplus = vim.o.clipboard:find('unnamedplus')
-  if unnamed then vim.fn.setreg('*', text) end
-  if unnamedplus then vim.fn.setreg('+', text) end
-  if not (unnamed or unnamedplus) then vim.fn.setreg('"', text) end
+      MiniPick.set_picker_match_inds(res)
+    end
+
+    coroutine.resume(coroutine.create(f))
+  end
+
+  return MiniExtra.pickers.git_commits(local_opts, { source = { match = match_exact } })
 end
 
-local git_normalize_range = function(line1, line2, git_dir, git_relpath)
-  local output = vim
-    .system({ 'git', 'diff', 'HEAD', '-U0', '--color=never', git_relpath }, { cwd = git_dir, text = true })
-    :wait().stdout
-  assert(output, 'Could not get git diff output.')
+local normalize_range_lines = function(buf_text, ref_text, range_start, range_end)
+  local line1, line2 = math.min(range_start, range_end), math.max(range_start, range_end)
 
-  local a1, a2 = line1, line2
-  for s in vim.gsplit(output, '\n', { plain = true }) do
-    local c1, s2, c2 = string.match(s, '^@@ %-%d+,?(%d*) %+(%d+),?(%d*) @@')
-    if s2 then
-      local start2 = tonumber(s2)
-      local count1 = c1 and tonumber(c1) or 1
-      local count2 = c2 and tonumber(c2) or 1
-      local diff = count2 - count1
-      local end2 = start2 + math.max(0, count2 - 1)
+  ---@type table
+  ---@diagnostic disable-next-line:assign-type-mismatch
+  local diff_indices = vim.text.diff(ref_text, buf_text, { ctxlen = 0, result_type = 'indices' })
 
-      if start2 > line2 then
-        break
-      elseif line1 > end2 then
-        a1 = a1 - diff
-        a2 = a2 - diff
-      elseif line1 <= end2 and line1 >= start2 and line2 > end2 then
-        a1 = a1 - diff + (end2 - line1)
-        a2 = a2 - diff
-      elseif line1 < start2 and line2 > end2 then
-        a2 = a2 - diff
-      elseif line1 < start2 and line2 >= start2 and line2 <= end2 then
-        a2 = a2 - diff + (end2 - line2)
-      elseif line1 >= start2 and line1 < end2 and line2 <= end2 then
-        return 0, 0
+  local res1, res2 = line1, line2
+  for _, hunk in ipairs(diff_indices) do
+    local _, count_a, start_b, count_b = unpack(hunk)
+    if count_b == 0 then start_b = start_b + 1 end
+    local delta = count_b - count_a
+    local end_b = start_b + count_b - 1
+
+    if start_b > line2 then break end
+
+    if line1 > end_b then
+      res1 = res1 - delta
+      res2 = res2 - delta
+    else
+      if line1 < start_b then
+        if line2 > end_b then
+          res2 = res2 - delta
+        else
+          res2 = res2 - (line2 + start_b + 1)
+        end
+      else
+        if line2 > end_b then
+          res1 = res1 - delta + (end_b - line1 + 1)
+          res2 = res2 - delta
+        else
+          return 0, 0
+        end
       end
     end
   end
-  return a1, a2
+
+  return res1, res2
 end
 
-pick.registry.git_commits = function(local_opts)
-  local git_dir = vim.fs.root(local_opts.path or 0, '.git')
-  assert(git_dir, 'Git root not found.')
-  local git_relpath = local_opts.path and vim.fs.relpath(git_dir, local_opts.path)
+Config.show_at_cursor = function()
+  local cword = vim.fn.expand('<cword>')
+  local is_commit = string.find(cword, '^%x%x%x%x%x%x%x+$') ~= nil
+  if is_commit then return vim.api.nvim_cmd({ cmd = 'Git', args = { 'show', cword } }) end
 
-  local range = nil
-  if local_opts.line1 and local_opts.line2 and git_relpath then
-    local line1, line2 = git_normalize_range(local_opts.line1, local_opts.line2, git_dir, git_relpath)
-    if not (line1 > 0 and line2 > 0) then
-      vim.notify('Lines in range have no history.')
-      return
-    end
-    range = line1 .. ',' .. line2 .. ':' .. git_relpath
-  end
+  local realpath = vim.uv.fs_realpath(vim.api.nvim_buf_get_name(0))
+  if not realpath then return MiniGit.show_at_cursor() end
 
-  local match_exact = function(stritems, inds, query)
-    local prompt_pattern = vim.pesc(table.concat(query))
-    local f = function(i) return stritems[i]:find(prompt_pattern) ~= nil end
-    return vim.tbl_filter(f, inds)
-  end
-  local preview = function(buf_id, item)
-    vim.api.nvim_buf_call(buf_id, function()
-      vim.schedule(
-        function() vim.api.nvim_cmd({ cmd = 'Git', args = { '++curwin show ' .. item:match('^(%x+)') } }) end
-      )
-    end)
-  end
-  local choose = function(item)
-    local win_target = pick.get_picker_state().windows.target
-    vim.api.nvim_win_call(win_target, function()
-      vim.schedule(
-        function() vim.api.nvim_cmd({ cmd = 'Git', args = { '++curwin show ' .. item:match('^(%x+)') } }) end
-      )
-    end)
-  end
+  local git_root = vim.fs.root(realpath, '.git')
+  local relpath = git_root and vim.fs.relpath(git_root, realpath)
+  if not relpath then return vim.notify('File is not in a git repo.', vim.log.levels.WARN) end
 
-  local command = { 'git', 'log', '--format=format:%h %s' }
-  if range then
-    table.insert(command, '--no-patch')
-    table.insert(command, '-L ' .. range)
-  elseif git_relpath then
-    table.insert(command, '--')
-    table.insert(command, git_relpath)
-  end
-  local name = string.format('Git commits (%s)', range or git_relpath or 'all')
-  local source = { name = name, cwd = git_dir, match = match_exact, preview = preview, choose = choose }
+  local head_text = vim.system({ 'git', 'show', 'HEAD:' .. relpath }, { cwd = git_root, text = true }):wait().stdout
 
-  return pick.builtin.cli({ command = command }, {
-    source = source,
-    mappings = {
-      yank = { char = '<c-y>', func = function() yank_text(pick.get_picker_matches().current:match('^(%x+)')) end },
-    },
-  })
+  local buf_lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+  local buf_text = table.concat(buf_lines, '\n') .. '\n'
+
+  local range_start, range_end = vim.fn.line('.'), vim.fn.line('v')
+  local adjusted_start, adjusted_end = normalize_range_lines(buf_text, head_text, range_start, range_end)
+  if not (adjusted_start > 0 and adjusted_end > 0) then return vim.notify('Lines in range have no history.') end
+
+  local range_flag = string.format('-L%d,%d:%s', adjusted_start, adjusted_end, relpath)
+  vim.api.nvim_cmd({ cmd = 'Git', args = { 'log', range_flag } })
 end
-
-pick.registry.files = function(local_opts)
-  return pick.builtin.files(local_opts, {
-    mappings = {
-      yank = { char = '<c-y>', func = function() yank_text(pick.get_picker_matches().current) end },
-    },
-  })
-end
-
-require('nvim-treesitter').install({ 'comment', 'regex' })
 
 vim.g.guard_config = { fmt_on_save = false, lsp_as_default_formatter = true, save_on_fmt = false }
 
@@ -155,9 +138,3 @@ ft('python'):fmt('ruff')
 ]],
   mods = { silent = true },
 })
-
-vim.api.nvim_create_user_command(
-  'GpLog',
-  function(args) pick.registry.git_commits({ line1 = args.line1, line2 = args.line2, path = vim.fn.expand('%') }) end,
-  { range = true }
-)

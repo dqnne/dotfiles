@@ -48,6 +48,21 @@ autocmd('FileType', {
   callback = function(ev) vim.bo[ev.buf].bufhidden = 'delete' end,
 })
 
+autocmd('BufWinEnter', {
+  group = augroup('set-wrap', {}),
+  callback = function(ev)
+    local filetype = vim.bo[ev.buf].filetype
+    if filetype == '' then return end
+
+    local wrap_filetypes = { 'markdown', 'text', 'typst' }
+    if vim.tbl_contains(wrap_filetypes, filetype) then
+      vim.wo[ev.win].wrap = true
+      return
+    end
+    vim.wo[ev.win].wrap = false
+  end,
+})
+
 autocmd('FileType', {
   group = augroup('treesitter-autostart', {}),
   callback = function(ev)
